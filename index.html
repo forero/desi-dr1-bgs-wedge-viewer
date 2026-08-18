@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DESI DR1 BGS Wedge Explorer</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root {
+    --bg:       #0f1216;
+    --panel:    #171b21;
+    --border:   #2a2f38;
+    --text:     #e6e8eb;
+    --muted:    #9aa3af;
+    --accent:   #6fb1ff;
+    --marker:   #7fc8f8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 1.5rem 1.5rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+  header p {
+    margin: 0.15rem 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    max-width: 62rem;
+  }
+  header a { color: var(--accent); }
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 130px);
+  }
+  .controls {
+    padding: 1.25rem;
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .controls h2 {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 1.3rem 0 0.5rem;
+  }
+  .controls h2:first-child { margin-top: 0; }
+  select, input[type=range] {
+    width: 100%;
+    background: #10141a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.4rem;
+    font-size: 0.88rem;
+  }
+  .row { margin-bottom: 0.6rem; }
+  .rangeval {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+  .stat {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 0.8rem;
+    line-height: 1.6;
+  }
+  .stat b { color: var(--text); }
+  .plots {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+  }
+  #plotwedge { width: 100%; height: calc(100vh - 150px); min-height: 520px; }
+  footer {
+    padding: 1rem 1.5rem 1.5rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--accent); }
+  code {
+    background: #10141a;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    .controls { border-right: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DESI DR1 BGS Wedge Explorer</h1>
+  <p>36,014 Bright Galaxy Survey galaxies from official DESI Data Release 1, in a thin declination slice
+    (<strong>Dec &isin; [&minus;0.25&deg;, 0.25&deg;)</strong>, NGC footprint), shown as a classic
+    right-ascension&nbsp;vs.&nbsp;comoving-distance <strong>wedge diagram</strong>. No classification is applied here &mdash;
+    the void/sheet/filament/knot cosmic web pattern is exactly what you see directly in the raw galaxy positions.</p>
+  <p>Data: DESI Collaboration et al. (2026), <em>Data Release 1 of the Dark Energy Spectroscopic Instrument</em>
+    (CC BY 4.0). Catalog: <code>BGS_BRIGHT_NGC_clustering.dat.fits</code>, official DR1 LSS catalogs,
+    <a href="https://data.desi.lbl.gov/doc/releases/dr1/" target="_blank" rel="noopener">data.desi.lbl.gov/doc/releases/dr1</a>.</p>
+</header>
+
+<div class="layout">
+  <aside class="controls">
+    <h2>Color by</h2>
+    <div class="row">
+      <select id="colorMode">
+        <option value="single">Single color</option>
+        <option value="z">Redshift</option>
+        <option value="w">Completeness weight</option>
+      </select>
+    </div>
+
+    <h2>Redshift range</h2>
+    <div class="row">
+      <input type="range" id="zMin" min="0.01" max="0.5" step="0.01" value="0.01">
+      <input type="range" id="zMax" min="0.01" max="0.5" step="0.01" value="0.5">
+      <div class="rangeval"><span id="zMinVal"></span><span id="zMaxVal"></span></div>
+    </div>
+
+    <h2>Marker size</h2>
+    <div class="row">
+      <input type="range" id="markerSize" min="1" max="5" step="0.5" value="2">
+    </div>
+
+    <h2>Marker opacity</h2>
+    <div class="row">
+      <input type="range" id="markerOpacity" min="0.1" max="1" step="0.05" value="0.55">
+    </div>
+
+    <h2>About</h2>
+    <div class="stat" id="statBox">Loading&hellip;</div>
+  </aside>
+
+  <main class="plots">
+    <div id="plotwedge"></div>
+  </main>
+</div>
+
+<footer>
+  Angular axis: right ascension (degrees). Radial axis: comoving distance (Mpc, Planck18 cosmology, flat &Lambda;CDM).
+  Declination slice and cosmology choice are fixed in this extract &mdash; see
+  <a href="https://github.com/forero/desi-dr1-bgs-wedge-viewer/blob/main/scripts/build_wedge_extract.py" target="_blank" rel="noopener">scripts/build_wedge_extract.py</a>
+  to regenerate a different slice. Full DR1 LSS catalogs:
+  <a href="https://data.desi.lbl.gov/doc/releases/dr1/" target="_blank" rel="noopener">data.desi.lbl.gov/doc/releases/dr1</a>.
+</footer>
+
+<script>
+let DATA = [];
+
+function hoverText(r) {
+  return `TARGETID ${r.id}<br>RA ${r.ra.toFixed(3)}, Dec ${r.dec.toFixed(3)}` +
+         `<br>z ${r.z.toFixed(4)}, d_C ${r.dc.toFixed(0)} Mpc` +
+         `<br>weight ${r.w.toFixed(2)}`;
+}
+
+function currentFilter() {
+  const zMin = parseFloat(document.getElementById("zMin").value);
+  const zMax = parseFloat(document.getElementById("zMax").value);
+  return DATA.filter(r => r.z >= zMin && r.z <= zMax);
+}
+
+const darkLayout = {
+  paper_bgcolor: "#171b21",
+  font: { color: "#e6e8eb", size: 11 },
+  margin: { l: 20, r: 20, t: 20, b: 20 },
+};
+
+function redraw() {
+  const rows = currentFilter();
+  const mode = document.getElementById("colorMode").value;
+  const size = parseFloat(document.getElementById("markerSize").value);
+  const opacity = parseFloat(document.getElementById("markerOpacity").value);
+
+  const marker = { size, opacity };
+  if (mode === "single") {
+    marker.color = getComputedStyle(document.documentElement).getPropertyValue('--marker').trim();
+  } else {
+    marker.color = rows.map(r => r[mode]);
+    marker.colorscale = mode === "z" ? "Viridis" : "Plasma";
+    marker.showscale = true;
+    marker.colorbar = {
+      title: mode === "z" ? "Redshift" : "Weight",
+      thickness: 14, len: 0.7,
+      x: 1.08,
+    };
+  }
+
+  const trace = {
+    type: "scatterpolar",
+    mode: "markers",
+    r: rows.map(r => r.dc),
+    theta: rows.map(r => r.ra),
+    text: rows.map(hoverText),
+    hoverinfo: "text",
+    marker,
+  };
+
+  const raMin = 122, raMax = 256;
+  Plotly.react("plotwedge", [trace], {
+    ...darkLayout,
+    showlegend: false,
+    polar: {
+      bgcolor: "#171b21",
+      sector: [raMin, raMax],
+      radialaxis: {
+        title: "comoving distance [Mpc]",
+        gridcolor: "#2a2f38",
+        color: "#9aa3af",
+        angle: (raMin + raMax) / 2,
+      },
+      angularaxis: {
+        title: "RA [deg]",
+        gridcolor: "#2a2f38",
+        color: "#9aa3af",
+        direction: "counterclockwise",
+        rotation: 0,
+      },
+    },
+  }, { responsive: true, displaylogo: false });
+
+  document.getElementById("statBox").innerHTML =
+    `<b>${rows.length.toLocaleString()}</b> of ${DATA.length.toLocaleString()} galaxies shown.`;
+}
+
+function initControls() {
+  const zMin = document.getElementById("zMin");
+  const zMax = document.getElementById("zMax");
+  const markerSize = document.getElementById("markerSize");
+  const markerOpacity = document.getElementById("markerOpacity");
+  const colorMode = document.getElementById("colorMode");
+
+  const sync = () => {
+    document.getElementById("zMinVal").textContent = "z ≥ " + parseFloat(zMin.value).toFixed(2);
+    document.getElementById("zMaxVal").textContent = "z ≤ " + parseFloat(zMax.value).toFixed(2);
+  };
+  [zMin, zMax, markerSize, markerOpacity, colorMode].forEach(el =>
+    el.addEventListener("input", () => { sync(); redraw(); }));
+  sync();
+}
+
+fetch("data/bgs_wedge.json")
+  .then(r => r.json())
+  .then(data => {
+    DATA = data;
+    initControls();
+    redraw();
+  })
+  .catch(err => {
+    document.getElementById("statBox").textContent = "Failed to load data: " + err;
+  });
+</script>
+
+</body>
+</html>
