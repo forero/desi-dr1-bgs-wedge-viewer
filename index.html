@@ -140,7 +140,7 @@
 
     <h2>Rotate view</h2>
     <div class="row">
-      <input type="range" id="rotation" min="0" max="360" step="1" value="261">
+      <input type="range" id="rotation" min="0" max="360" step="1" value="90">
       <div class="rangeval"><span id="rotationVal"></span><span></span></div>
     </div>
 
@@ -173,6 +173,7 @@
 
 <script>
 let DATA = [];
+let RA_CENTER = 189, RA_HALFSPAN = 67;
 
 function hoverText(r) {
   return `TARGETID ${r.id}<br>RA ${r.ra.toFixed(3)}, Dec ${r.dec.toFixed(3)}` +
@@ -212,36 +213,41 @@ function redraw() {
     };
   }
 
+  // Rotate the view by shifting theta ourselves (not via polar.angularaxis.rotation,
+  // whose interaction with `sector` shifts which data falls inside the sector rather
+  // than just re-orienting the same fixed set of points). The sector window below is
+  // recomputed to track the same shift every redraw, so it always exactly bounds all
+  // rows regardless of the rotation value -- rotating never adds/drops galaxies.
+  const viewAngle = parseFloat(document.getElementById("rotation").value);
+
   const trace = {
     type: "scatterpolar",
     mode: "markers",
     r: rows.map(r => r.dc),
-    theta: rows.map(r => r.ra),
+    theta: rows.map(r => viewAngle + (r.ra - RA_CENTER)),
     text: rows.map(hoverText),
     hoverinfo: "text",
     marker,
   };
 
-  const raMin = 122, raMax = 256;
-  const rotation = parseFloat(document.getElementById("rotation").value);
   Plotly.react("plotwedge", [trace], {
     ...darkLayout,
     showlegend: false,
     polar: {
       bgcolor: "#171b21",
-      sector: [raMin, raMax],
+      sector: [viewAngle - RA_HALFSPAN, viewAngle + RA_HALFSPAN],
       radialaxis: {
         title: "comoving distance [Mpc]",
         gridcolor: "#2a2f38",
         color: "#9aa3af",
-        angle: (raMin + raMax) / 2,
+        angle: viewAngle,
       },
       angularaxis: {
-        title: "RA [deg]",
+        title: "RA, relative to rotation [deg]",
         gridcolor: "#2a2f38",
         color: "#9aa3af",
         direction: "counterclockwise",
-        rotation: rotation,
+        rotation: 0,
       },
     },
   }, { responsive: true, displaylogo: false });
@@ -272,6 +278,13 @@ fetch("data/bgs_wedge.json")
   .then(r => r.json())
   .then(data => {
     DATA = data;
+    let raMin = Infinity, raMax = -Infinity;
+    for (const r of data) {
+      if (r.ra < raMin) raMin = r.ra;
+      if (r.ra > raMax) raMax = r.ra;
+    }
+    RA_CENTER = (raMin + raMax) / 2;
+    RA_HALFSPAN = (raMax - raMin) / 2 + 3; // small padding so edge points aren't clipped
     initControls();
     redraw();
   })
