@@ -87,7 +87,7 @@
     flex-direction: column;
     padding: 1rem;
   }
-  #plotwedge { width: 100%; height: calc(100vh - 150px); min-height: 520px; }
+  #plot3d { width: 100%; height: calc(100vh - 150px); min-height: 520px; }
   footer {
     padding: 1rem 1.5rem 1.5rem;
     color: var(--muted);
@@ -112,9 +112,11 @@
 <header>
   <h1>DESI DR1 BGS Wedge Explorer</h1>
   <p>36,014 Bright Galaxy Survey galaxies from official DESI Data Release 1, in a thin declination slice
-    (<strong>Dec &isin; [&minus;0.25&deg;, 0.25&deg;)</strong>, NGC footprint), shown as a classic
-    right-ascension&nbsp;vs.&nbsp;comoving-distance <strong>wedge diagram</strong>. No classification is applied here &mdash;
-    the void/sheet/filament/knot cosmic web pattern is exactly what you see directly in the raw galaxy positions.</p>
+    (<strong>Dec &isin; [&minus;0.25&deg;, 0.25&deg;)</strong>, NGC footprint), shown as an interactive
+    <strong>3D scatter plot</strong> &mdash; click and drag to orbit. Viewed face-on it forms the classic
+    right-ascension&nbsp;vs.&nbsp;comoving-distance wedge shape; tilt it edge-on to see how thin the slice
+    really is. No classification is applied here &mdash; the void/sheet/filament/knot cosmic web pattern is
+    exactly what you see directly in the raw galaxy positions.</p>
   <p>Data: DESI Collaboration et al. (2026), <em>Data Release 1 of the Dark Energy Spectroscopic Instrument</em>
     (CC BY 4.0). Catalog: <code>BGS_BRIGHT_NGC_clustering.dat.fits</code>, official DR1 LSS catalogs,
     <a href="https://data.desi.lbl.gov/doc/releases/dr1/" target="_blank" rel="noopener">data.desi.lbl.gov/doc/releases/dr1</a>.</p>
@@ -138,12 +140,6 @@
       <div class="rangeval"><span id="zMinVal"></span><span id="zMaxVal"></span></div>
     </div>
 
-    <h2>Rotate view</h2>
-    <div class="row">
-      <input type="range" id="rotation" min="0" max="360" step="1" value="90">
-      <div class="rangeval"><span id="rotationVal"></span><span></span></div>
-    </div>
-
     <h2>Marker size</h2>
     <div class="row">
       <input type="range" id="markerSize" min="1" max="5" step="0.5" value="2">
@@ -159,13 +155,14 @@
   </aside>
 
   <main class="plots">
-    <div id="plotwedge"></div>
+    <div id="plot3d"></div>
   </main>
 </div>
 
 <footer>
-  Angular axis: right ascension (degrees). Radial axis: comoving distance (Mpc, Planck18 cosmology, flat &Lambda;CDM).
-  Declination slice and cosmology choice are fixed in this extract &mdash; see
+  x, y, z are comoving Cartesian coordinates (Mpc, Planck18 cosmology, flat &Lambda;CDM), computed in your
+  browser from each galaxy's RA/Dec/redshift. Declination slice and cosmology choice are fixed in this
+  extract &mdash; see
   <a href="https://github.com/forero/desi-dr1-bgs-wedge-viewer/blob/main/scripts/build_wedge_extract.py" target="_blank" rel="noopener">scripts/build_wedge_extract.py</a>
   to regenerate a different slice. Full DR1 LSS catalogs:
   <a href="https://data.desi.lbl.gov/doc/releases/dr1/" target="_blank" rel="noopener">data.desi.lbl.gov/doc/releases/dr1</a>.
@@ -173,7 +170,6 @@
 
 <script>
 let DATA = [];
-let RA_CENTER = 189, RA_HALFSPAN = 67;
 
 function hoverText(r) {
   return `TARGETID ${r.id}<br>RA ${r.ra.toFixed(3)}, Dec ${r.dec.toFixed(3)}` +
@@ -185,6 +181,19 @@ function currentFilter() {
   const zMin = parseFloat(document.getElementById("zMin").value);
   const zMax = parseFloat(document.getElementById("zMax").value);
   return DATA.filter(r => r.z >= zMin && r.z <= zMax);
+}
+
+// Comoving Cartesian coordinates from RA/Dec/comoving-distance, computed once
+// per row so the 3D scatter can be freely orbited (drag to rotate) the same
+// way as the cosmic-web viewer's 3D panel, instead of a fixed 2D projection.
+function toCartesian(r) {
+  const raRad = r.ra * Math.PI / 180;
+  const decRad = r.dec * Math.PI / 180;
+  return {
+    x: r.dc * Math.cos(decRad) * Math.cos(raRad),
+    y: r.dc * Math.cos(decRad) * Math.sin(raRad),
+    z: r.dc * Math.sin(decRad),
+  };
 }
 
 const darkLayout = {
@@ -213,42 +222,27 @@ function redraw() {
     };
   }
 
-  // Rotate the view by shifting theta ourselves (not via polar.angularaxis.rotation,
-  // whose interaction with `sector` shifts which data falls inside the sector rather
-  // than just re-orienting the same fixed set of points). The sector window below is
-  // recomputed to track the same shift every redraw, so it always exactly bounds all
-  // rows regardless of the rotation value -- rotating never adds/drops galaxies.
-  const viewAngle = parseFloat(document.getElementById("rotation").value);
+  const xyz = rows.map(toCartesian);
 
   const trace = {
-    type: "scatterpolar",
+    type: "scatter3d",
     mode: "markers",
-    r: rows.map(r => r.dc),
-    theta: rows.map(r => viewAngle + (r.ra - RA_CENTER)),
+    x: xyz.map(p => p.x),
+    y: xyz.map(p => p.y),
+    z: xyz.map(p => p.z),
     text: rows.map(hoverText),
     hoverinfo: "text",
     marker,
   };
 
-  Plotly.react("plotwedge", [trace], {
+  Plotly.react("plot3d", [trace], {
     ...darkLayout,
     showlegend: false,
-    polar: {
+    scene: {
+      xaxis: { title: "x [Mpc]", gridcolor: "#2a2f38", color: "#9aa3af" },
+      yaxis: { title: "y [Mpc]", gridcolor: "#2a2f38", color: "#9aa3af" },
+      zaxis: { title: "z [Mpc]", gridcolor: "#2a2f38", color: "#9aa3af" },
       bgcolor: "#171b21",
-      sector: [viewAngle - RA_HALFSPAN, viewAngle + RA_HALFSPAN],
-      radialaxis: {
-        title: "comoving distance [Mpc]",
-        gridcolor: "#2a2f38",
-        color: "#9aa3af",
-        angle: viewAngle,
-      },
-      angularaxis: {
-        title: "RA, relative to rotation [deg]",
-        gridcolor: "#2a2f38",
-        color: "#9aa3af",
-        direction: "counterclockwise",
-        rotation: 0,
-      },
     },
   }, { responsive: true, displaylogo: false });
 
@@ -259,7 +253,6 @@ function redraw() {
 function initControls() {
   const zMin = document.getElementById("zMin");
   const zMax = document.getElementById("zMax");
-  const rotation = document.getElementById("rotation");
   const markerSize = document.getElementById("markerSize");
   const markerOpacity = document.getElementById("markerOpacity");
   const colorMode = document.getElementById("colorMode");
@@ -267,9 +260,8 @@ function initControls() {
   const sync = () => {
     document.getElementById("zMinVal").textContent = "z ≥ " + parseFloat(zMin.value).toFixed(2);
     document.getElementById("zMaxVal").textContent = "z ≤ " + parseFloat(zMax.value).toFixed(2);
-    document.getElementById("rotationVal").textContent = parseFloat(rotation.value).toFixed(0) + "°";
   };
-  [zMin, zMax, rotation, markerSize, markerOpacity, colorMode].forEach(el =>
+  [zMin, zMax, markerSize, markerOpacity, colorMode].forEach(el =>
     el.addEventListener("input", () => { sync(); redraw(); }));
   sync();
 }
@@ -278,13 +270,6 @@ fetch("data/bgs_wedge.json")
   .then(r => r.json())
   .then(data => {
     DATA = data;
-    let raMin = Infinity, raMax = -Infinity;
-    for (const r of data) {
-      if (r.ra < raMin) raMin = r.ra;
-      if (r.ra > raMax) raMax = r.ra;
-    }
-    RA_CENTER = (raMin + raMax) / 2;
-    RA_HALFSPAN = (raMax - raMin) / 2 + 3; // small padding so edge points aren't clipped
     initControls();
     redraw();
   })

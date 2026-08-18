@@ -1,9 +1,11 @@
 # DESI DR1 BGS Wedge Explorer
 
 An interactive explorer for a thin declination slice of official DESI Data
-Release 1 (DR1) Bright Galaxy Survey (BGS) galaxies, shown as a classic
-right-ascension vs. comoving-distance **wedge diagram** ("slice of the
-universe" style plot). Unlike [desi-bgs-cosmic-web-viewer](https://github.com/forero/desi-bgs-cosmic-web-viewer),
+Release 1 (DR1) Bright Galaxy Survey (BGS) galaxies, shown as a freely
+orbitable **3D scatter plot** (click and drag to rotate). Viewed face-on it
+forms the classic right-ascension vs. comoving-distance **wedge diagram**
+("slice of the universe" style plot); tilting it shows just how thin the
+declination slice really is. Unlike [desi-bgs-cosmic-web-viewer](https://github.com/forero/desi-bgs-cosmic-web-viewer),
 this dataset carries **no cosmic web classification** &mdash; it's raw galaxy
 positions from the official public DR1 release, and the void/sheet/filament/
 knot structure is exactly what you see directly in the point pattern.
@@ -57,10 +59,11 @@ terms, see [data.desi.lbl.gov/doc/acknowledgments](https://data.desi.lbl.gov/doc
   `DEC &isin; [-0.25&deg;, 0.25&deg;)` (NGC footprint, RA spans 125&deg;-252&deg;
   continuously). See [`data/README.md`](data/README.md) for column
   definitions.
-- `index.html` &mdash; the interactive viewer. Fetches `data/bgs_wedge.json`
-  and renders it as a Plotly polar wedge plot (theta = RA, r = comoving
-  distance), with controls to color by redshift or completeness weight,
-  filter by redshift range, and adjust marker size/opacity.
+- `index.html` &mdash; the interactive viewer. Fetches `data/bgs_wedge.json`,
+  converts each galaxy's RA/Dec/comoving-distance to Cartesian x/y/z in the
+  browser, and renders a Plotly 3D scatter plot (drag to orbit), with
+  controls to color by redshift or completeness weight, filter by redshift
+  range, and adjust marker size/opacity.
 - `scripts/build_wedge_extract.py` &mdash; downloads the source FITS catalog
   and rebuilds the JSON extract for any declination slice.
 
